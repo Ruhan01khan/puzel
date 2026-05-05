@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>15-Puzzle Game</title>
+  <style>
+    :root {
+      --tile-size: 88px;
+      --gap: 8px;
+      --board-size: calc(var(--tile-size) * 4 + var(--gap) * 3);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: linear-gradient(135deg, #f6f8ff, #e8f5e9);
+      color: #1b1b1b;
+    }
+
+    .app {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+      width: min(560px, 100% - 32px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.2;
+      background: linear-gradient(90deg, #2563eb, #10b981);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      font-weight: 700;
+      letter-spacing: .3px;
+    }
+
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      color: #374151;
+      flex-wrap: wrap;
+    }
+    .meta-item {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 72px;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .board-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .board {
+      width: var(--board-size);
+      height: var(--board-size);
+      background: #0f172a;
+      padding: var(--gap);
+      border-radius: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, var(--tile-size));
+      grid-template-rows: repeat(4, var(--tile-size));
+      gap: var(--gap);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 30px rgba(15,23,42,.25);
+      position: relative;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .tile {
+      width: var(--tile-size);
+      height: var(--tile-size);
+      border-radius: 12px;
+      background: linear-gradient(180deg, #60a5fa, #2563eb);
+      color: white;
+      font-size: 32px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 rgba(0,0,0,.15), inset 0 1px 0 rgba(255,255,255,.25);
+      cursor: pointer;
+      transition: transform .08s ease, background .2s ease, box-shadow .2s ease;
+      will-change: transform;
+    }
+    .tile:hover { background: linear-gradient(180deg, #3b82f6, #1d4ed8); }
+    .tile:active { transform: scale(0.985); }
+    .tile.empty {
+      background: transparent;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.08);
+      cursor: default;
+      color: transparent;
+    }
+    .tile.moving { box-shadow: 0 0 0 2px rgba(16,185,129,.6), 0 0 20px rgba(16,185,129,.25); }
+
+    .controls {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .08s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+    .btn:hover { background: #e2e8f0; border-color: #cbd5e1; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: linear-gradient(90deg, #10b981, #059669);
+      border-color: #059669;
+      color: white;
+      box-shadow: 0 4px 14px rgba(5,150,105,.25), inset 0 1px 0 rgba(255,255,255,.2);
+    }
+    .btn.primary:hover { background: linear-gradient(90deg, #059669, #047857); }
+    .btn.danger { border-color: #fecaca; background: #fff1f2; color: #b91c1c; }
+    .btn.danger:hover { background: #ffe4e6; }
+
+    .instructions {
+      width: 100%;
+      font-size: 14px;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px dashed #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      line-height: 1.6;
+    }
+
+    .footer {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #64748b;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .win-banner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(.95);
+      background: rgba(255,255,255,.98);
+      border: 1px solid #d1fae5;
+      color: #065f46;
+      border-radius: 16px;
+      padding: 20px 24px;
+      box-shadow: 0 30px 60px rgba(6,95,70,.25), 0 1px 0 rgba(255,255,255,.8);
+      text-align: center;
+      width: min(360px, calc(100% - 32px));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+      z-index: 10;
+    }
+    .win-banner.show {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .win-banner h2 { margin: 0 0 8px; font-size: 24px; }
+    .win-banner p { margin: 0 0 16px; color: #047857; }
+
+    @media (max-width: 560px) {
+      :root { --tile-size: 72px; --gap: 6px; }
+      .brand h1 { font-size: 24px; }
+      .tile { font-size: 26px; border-radius: 10px; }
+      .board { border-radius: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        <h1>15-Puzzle Game</h1>
+        <span class="badge">Classic</span>
+      </div>
+      <div class="meta">
+        <div class="meta-item" title="Moves made">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 12a9 9 0 1 0 3-6.708" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 4v5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Moves: <span id="moves-count">0</span>
+        </div>
+        <div class="meta-item" title="Time elapsed">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Time: <span id="timer">00:00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="board-wrapper">
+      <div class="board" id="board" aria-label="15-Puzzle board, 4 by 4" role="region">
+        <!-- Tiles generated by JS -->
+        <div class="win-banner" id="win-banner" aria-live="polite">
+          <h2>🎉 You solved it!</h2>
+          <p>
+            Congratulations! You finished in <strong><span id="final-moves">0</span></strong> moves
+            and <strong><span id="final-time">00:00</span></strong>.
+          </p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn primary" id="play-again-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 4v6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10a8 8 0 1 1 2.343 5.657" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Play Again
+            </button>
+            <button class="btn" id="close-banner-btn">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <button class="btn primary" id="shuffle-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 3h6l6 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 3h6v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21l18-18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Shuffle
+          </button>
+          <button class="btn" id="reset-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 12a9 9 0 1 0 3-6.708" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 4v5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Reset
+          </button>
+          <button class="btn danger" id="solve-btn" title="Instantly solve (for testing/demo)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3l2.09 6.26L20 9.27l-5 4.87L16.18 21 12 17.77 7.82 21 9 14.14l-5-4.87 5.91-1.01L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            Solve (Demo)
+          </button>
+        </div>
+        <div style="font-size:13px;color:#0f172a;font-weight:700;">
+          Goal: arrange tiles 1–15 in order (empty at bottom-right)
+        </div>
+      </div>
+
+      <div class="instructions">
+        <strong>How to play:</strong>
+        Click (or tap) a tile adjacent to the empty space to slide it into place.
+        Use <strong>Shuffle</strong> to start a new challenge. Your <strong>moves</strong> and <strong>time</strong>
+        are tracked — try to beat your best score!
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>
+        <span>Made with ❤️ for puzzle lovers</span>
+      </div>
+      <div>
+        <span><strong>Admin:</strong> Rohan Khan</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const BOARD_SIZE = 4;
+      const TOTAL_TILES = BOARD_SIZE * BOARD_SIZE;
+      const SOLVED_STATE = Array.from({ length: TOTAL_TILES }, (_, i) => i + 1).map(v => v === TOTAL_TILES ? 0 : v);
+
+      const boardEl = document.getElementById('board');
+      const movesCountEl = document.getElementById('moves-count');
+      const timerEl = document.getElementById('timer');
+      const shuffleBtn = document.getElementById('shuffle-btn');
+      const resetBtn = document.getElementById('reset-btn');
+      const solveBtn = document.getElementById('solve-btn');
+      const winBannerEl = document.getElementById('win-banner');
+      const finalMovesEl = document.getElementById('final-moves');
+      const finalTimeEl = document.getElementById('final-time');
+      const playAgainBtn = document.getElementById('play-again-btn');
+      const closeBannerBtn = document.getElementById('close-banner-btn');
+
+      let boardState = [...SOLVED_STATE];
+      let emptyIndex = boardState.indexOf(0);
+      let moves = 0;
+      let timerId = null;
+      let secondsElapsed = 0;
+      let gameActive = true;
+
+      function formatTime(totalSeconds) {
+        const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+        const secs = (totalSeconds % 60).toString().padStart(2, '0');
+        return `${mins}:${secs}`;
+      }
+
+      function startTimer() {
+        if (timerId) return;
+        secondsElapsed = 0;
+        updateTimerDisplay();
+        timerId = setInterval(() => {
+          secondsElapsed++;
+          updateTimerDisplay();
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function resetTimer() {
+        stopTimer();
+        secondsElapsed = 0;
+        updateTimerDisplay();
+      }
+
+      function updateTimerDisplay() {
+        timerEl.textContent = formatTime(secondsElapsed);
+      }
+
+      function updateMovesDisplay() {
+        movesCountEl.textContent = moves;
+      }
+
+      function hideWinBanner() {
+        winBannerEl.classList.remove('show');
+      }
+
+      function showWinBanner() {
+        finalMovesEl.textContent = moves;
+        finalTimeEl.textContent = formatTime(secondsElapsed);
+        winBannerEl.classList.add('show');
+        stopTimer();
+        gameActive = false;
+      }
+
+      function isSolved(state) {
+        // Check if state matches SOLVED_STATE
+        for (let i = 0; i < TOTAL_TILES; i++) {
+          if (state[i] !== SOLVED_STATE[i]) return false;
+        }
+        return true;
+      }
+
+      function getIndex(row, col) {
+        return row * BOARD_SIZE + col;
+      }
+
+      function getRowCol(index) {
+        return {
+          row: Math.floor(index / BOARD_SIZE),
+          col: index % BOARD_SIZE
+        };
+      }
+
+      function getAdjacentIndices(index) {
+        const { row, col } = getRowCol(index);
+        const neighbors = [];
+        // up
+        if (row > 0) neighbors.push(getIndex(row - 1, col));
+        // down
+        if (row < BOARD_SIZE - 1) neighbors.push(getIndex(row + 1, col));
+        // left
+        if (col > 0) neighbors.push(getIndex(row, col - 1));
+        // right
+        if (col < BOARD_SIZE - 1) neighbors.push(getIndex(row, col + 1));
+        return neighbors;
+      }
+
+      function canMove(tileIndex) {
+        if (!gameActive) return false;
+        const neighbors = getAdjacentIndices(emptyIndex);
+        return neighbors.includes(tileIndex);
+      }
+
+      function moveTile(tileIndex) {
+        if (!canMove(tileIndex)) return false;
+        // Swap tileIndex and emptyIndex in boardState
+        const tileValue = boardState[tileIndex];
+        boardState[tileIndex] = 0;
+        boardState[emptyIndex] = tileValue;
+        const prevEmpty = emptyIndex;
+        emptyIndex = tileIndex;
+        moves++;
+        updateMovesDisplay();
+        renderBoard();
+        // Start timer on first move
+        if (moves === 1 && !timerId) startTimer();
+        // Check win
+        if (isSolved(boardState)) {
+          showWinBanner();
+        }
+        return true;
+      }
+
+      function renderBoard() {
+        // Clear board
+        boardEl.innerHTML = '';
+        // Recreate win banner overlay (so it stays on top)
+        const banner = document.createElement('div');
+        banner.className = 'win-banner' + (winBannerEl.classList.contains('show') ? ' show' : '');
+        banner.id = 'win-banner';
+        banner.setAttribute('aria-live', 'polite');
+        banner.innerHTML = `
+          <h2>🎉 You solved it!</h2>
+          <p>
+            Congratulations! You finished in <strong><span id="final-moves">${moves}</span></strong> moves
+            and <strong><span id="final-time">${formatTime(secondsElapsed)}</span></strong>.
+          </p>
+          <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn primary" id="play-again-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 4v6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 20v-6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10a8 8 0 1 1 2.343 5.657" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Play Again
+            </button>
+            <button class="btn" id="close-banner-btn">Close</button>
+          </div>`;
+        boardEl.appendChild(banner);
+
+        // Render tiles
+        for (let i = 0; i < TOTAL_TILES; i++) {
+          const value = boardState[i];
+          const tile = document.createElement('button');
+          tile.className = value === 0 ? 'tile empty' : 'tile';
+          tile.dataset.index = i;
+          tile.setAttribute('aria-label', value === 0 ? 'Empty space' : `Tile ${value}`);
+          tile.textContent = value === 0 ? '' : value;
+          if (gameActive && canMove(i)) {
+            tile.addEventListener('click', () => moveTile(i));
+            tile.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                moveTile(i);
+              }
+            });
+            tile.tabIndex = 0;
+          } else {
+            tile.tabIndex = value === 0 ? -1 : -1;
+            tile.addEventListener('click', (e) => {
+              if (!gameActive) return;
+              // If clicked but not movable, provide a subtle feedback cue
+              tile.classList.add('moving');
+              setTimeout(() => tile.classList.remove('moving'), 120);
+            });
+          }
+          boardEl.appendChild(tile);
+        }
+
+        // Re-bind banner buttons (they were recreated)
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+          hideWinBanner();
+          shuffleBoard();
+        });
+        document.getElementById('close-banner-btn').addEventListener('click', hideWinBanner);
+      }
+
+      function shuffleBoard() {
+        // Start fresh
+        hideWinBanner();
+        gameActive = true;
+        moves = 0;
+        updateMovesDisplay();
+        resetTimer();
+
+        // Create a solvable shuffle by making random valid moves from solved state
+        // (this guarantees solvability for the standard 15-puzzle)
+        boardState = [...SOLVED_STATE];
+        emptyIndex = boardState.indexOf(0);
+        let lastMovedIndex = -1;
+        const shuffleMovesCount = 2000; // enough to be well shuffled
+        for (let step = 0; step < shuffleMovesCount; step++) {
+          const neighbors = getAdjacentIndices(emptyIndex);
+          // Filter out the tile we just moved to avoid immediate undo loops
+          const candidates = neighbors.filter(idx => idx !== lastMovedIndex);
+          if (candidates.length === 0) continue;
+          const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+          // Perform swap
+          const tileValue = boardState[chosen];
+          boardState[chosen] = 0;
+          boardState[emptyIndex] = tileValue;
+          lastMovedIndex = emptyIndex;
+          emptyIndex = chosen;
+        }
+        // Ensure not accidentally solved after shuffle (rare, but just in case)
+        if (isSolved(boardState)) {
+          // Do one extra random move
+          const neighbors = getAdjacentIndices(emptyIndex);
+          if (neighbors.length > 0) {
+            const chosen = neighbors[Math.floor(Math.random() * neighbors.length)];
+            const tileValue = boardState[chosen];
+            boardState[chosen] = 0;
+            boardState[emptyIndex] = tileValue;
+            emptyIndex = chosen;
+          }
+        }
+        renderBoard();
+      }
+
+      function resetBoard() {
+        hideWinBanner();
+        gameActive = true;
+        moves = 0;
+        updateMovesDisplay();
+        resetTimer();
+        boardState = [...SOLVED_STATE];
+        emptyIndex = boardState.indexOf(0);
+        renderBoard();
+      }
+
+      function solveBoardDemo() {
+        // For demo/testing: instantly solve
+        if (!confirm('Solve instantly and show the win banner? (This is just for demo/testing.)')) {
+          return;
+        }
+        hideWinBanner();
+        gameActive = true;
+        moves = 0;
+        updateMovesDisplay();
+        resetTimer();
+        boardState = [...SOLVED_STATE];
+        emptyIndex = boardState.indexOf(0);
+        renderBoard();
+        // Show win immediately
+        showWinBanner();
+      }
+
+      // Keyboard navigation support (arrow keys to move tile into empty space)
+      window.addEventListener('keydown', (e) => {
+        if (!gameActive || winBannerEl.classList.contains('show')) return;
+        const { row, col } = getRowCol(emptyIndex);
+        let targetIndex = -1;
+        switch (e.key) {
+          case 'ArrowUp':
+            if (row < BOARD_SIZE - 1) targetIndex = getIndex(row + 1, col);
+            break;
+          case 'ArrowDown':
+            if (row > 0) targetIndex = getIndex(row - 1, col);
+            break;
+          case 'ArrowLeft':
+            if (col < BOARD_SIZE - 1) targetIndex = getIndex(row, col + 1);
+            break;
+          case 'ArrowRight':
+            if (col > 0) targetIndex = getIndex(row, col - 1);
+            break;
+          default:
+            return;
+        }
+        if (targetIndex !== -1) {
+          e.preventDefault();
+          moveTile(targetIndex);
+        }
+      });
+
+      // Wire up buttons
+      shuffleBtn.addEventListener('click', shuffleBoard);
+      resetBtn.addEventListener('click', resetBoard);
+      solveBtn.addEventListener('click', solveBoardDemo);
+      playAgainBtn.addEventListener('click', () => {
+        hideWinBanner();
+        shuffleBoard();
+      });
+      closeBannerBtn.addEventListener('click', hideWinBanner);
+
+      // Initial setup
+      resetBoard();
+      shuffleBoard();
+    })();
+  </script>
+</body>
+</html>
